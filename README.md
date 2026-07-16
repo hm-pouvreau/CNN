@@ -81,3 +81,18 @@ Funktionen direkt importieren, z.B.:
 from hyperparameter_search import run_search
 study_invbneck = run_search("InvertedBottleneck", n_trials=20, n_warmup_steps=15)
 ```
+
+```python
+nohup python -u main.py > training.log 2>&1 &
+ps aux | grep main.py
+
+tail -f training.log        # live mitlesen, beenden mit Strg+C
+                            # (Strg+C beendet nur tail, NICHT dein Training!)
+
+tail -n 50 training.log     # nur die letzten 50 Zeilen
+grep "Epoch" training.log | tail -20   # letzte 20 Epochen-Zeilen
+grep -i "error\|traceback" training.log  # nach Fehlern suchen
+
+ps aux | grep main.py       # läuft es noch?
+kill 12345                  # sauber beenden (PID einsetzen)
+```

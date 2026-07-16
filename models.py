@@ -90,7 +90,7 @@ class PetCNN_Tunable(nn.Module):
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
             nn.Linear(in_channels, 256),
-            layers.append(_get_activation(activation)),
+            _get_activation(activation),
             nn.Dropout(p=dropout_rate),
             nn.Linear(256, num_classes),
         )
