@@ -18,3 +18,21 @@ STARTE SUCHE FÜR: CNN
 
 [CNN] Trial 0 | Total parameters: 19,013,797
 Epoch 0: train_loss=3.6946 train_acc=0.0344 val_acc=0.0381
+Epoch 1: train_loss=3.6005 train_acc=0.0420 val_acc=0.0617
+[I 2026-07-16 15:31:12,775] Trial 0 finished with value: 0.06170598911070781 and parameters: {'lr': 0.0008517786638496763, 'batch_size': 32, 'dropout_rate': 0.544637126071868, 'base_filters': 128, 'activation': 'gelu', 'pooling_type': 'avg', 'num_layers': 4}. Best is trial 0 with value: 0.06170598911070781.
+[Search Split] Train : 5144 (70%)
+[Search Split] Val   : 1102 (15%)
+
+[CNN] Trial 1 | Total parameters: 19,013,797
+Epoch 0: train_loss=3.7157 train_acc=0.0297 val_acc=0.0318
+Epoch 1: train_loss=3.5982 train_acc=0.0408 val_acc=0.0472
+[I 2026-07-16 15:33:03,189] Trial 1 finished with value: 0.047186932849364795 and parameters: {'lr': 0.0005902180299728172, 'batch_size': 128, 'dropout_rate': 0.5244203099784722, 'base_filters': 128, 'activation': 'relu', 'pooling_type': 'avg', 'num_layers': 4}. Best is trial 0 with value: 0.06170598911070781.
+
+==================================================
+STARTE SUCHE FÜR: ResNet
+==================================================
+[I 2026-07-16 15:33:03,190] A new study created in memory with name: no-name-f55b27da-2737-4248-b248-13b6d6efefbb
+[Search Split] Train : 5144 (70%)
+[Search Split] Val   : 1102 (15%)
+
+[ResNet] Trial 0 | Total parameters: 1,292,581
