@@ -26,17 +26,17 @@ def _build_model(model_type, params):
     if model_type == "ResNet":
         return PetResNet_Tunable(
             num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
-            num_blocks=params["num_blocks"], base_filters=params["base_filters"],
+            num_blocks=params["num_blocks"], base_filters=params["base_filters"], activation=params["activation"],
         ).to(DEVICE)
     if model_type == "InvertedBottleneck":
         return PetInvertedBottleneckCNN(
             num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
-            base_filters=params["base_filters"], num_blocks=params["num_blocks"],
+            base_filters=params["base_filters"], num_blocks=params["num_blocks"], activation=params["activation"],
             expansion_factor=params["expansion_factor"],
         ).to(DEVICE)
     return PetCNN_Tunable(
         num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
-        pooling_type=params["pooling_type"], num_layers=params["num_layers"],
+        pooling_type=params["pooling_type"], num_layers=params["num_layers"], activation=params["activation"],
         base_filters=params["base_filters"],
     ).to(DEVICE)
 

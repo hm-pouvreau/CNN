@@ -16,6 +16,13 @@ Alle CNN-Architekturen für die Pet-Classification:
 
 import torch.nn as nn
 
+# needed for Hyperparameter tuning
+def _get_activation(name):
+    if name == "gelu":
+        return nn.GELU()
+    if name == "relu6":
+        return nn.ReLU6(inplace=True)
+    return nn.ReLU()
 
 # ---------------------------------------------------------------------------
 # 1. Baseline CNN (fix, ohne Tuning)
@@ -60,7 +67,8 @@ class PetCNN(nn.Module):
 
 class PetCNN_Tunable(nn.Module):
     def __init__(self, num_classes=37, dropout_rate=0.0,
-                 pooling_type='max', num_layers=3, base_filters=32):
+                 pooling_type='max', num_layers=3, base_filters=32,
+                 activation='relu'):
         super(PetCNN_Tunable, self).__init__()
 
         layers = []
@@ -69,10 +77,10 @@ class PetCNN_Tunable(nn.Module):
             out_channels = base_filters * (2 ** i)
             layers.append(nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1))
             layers.append(nn.BatchNorm2d(out_channels))
-            layers.append(nn.ReLU())
+            layers.append(_get_activation(activation))
             layers.append(nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1))
             layers.append(nn.BatchNorm2d(out_channels))
-            layers.append(nn.ReLU())
+            layers.append(_get_activation(activation))
             layers.append(nn.MaxPool2d(2, 2) if pooling_type == 'max' else nn.AvgPool2d(2, 2))
             in_channels = out_channels
 
@@ -82,7 +90,7 @@ class PetCNN_Tunable(nn.Module):
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
             nn.Linear(in_channels, 256),
-            nn.ReLU(),
+            layers.append(_get_activation(activation)),
             nn.Dropout(p=dropout_rate),
             nn.Linear(256, num_classes),
         )
@@ -98,11 +106,11 @@ class PetCNN_Tunable(nn.Module):
 # ---------------------------------------------------------------------------
 
 class ResidualBlock(nn.Module):
-    def __init__(self, in_channels, out_channels, stride=1):
+    def __init__(self, in_channels, out_channels, stride=1, activation='relu'):
         super(ResidualBlock, self).__init__()
         self.conv1 = nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=stride, padding=1, bias=False)
         self.bn1 = nn.BatchNorm2d(out_channels)
-        self.relu = nn.ReLU()
+        self.act = _get_activation(activation)
         self.conv2 = nn.Conv2d(out_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=False)
         self.bn2 = nn.BatchNorm2d(out_channels)
 
@@ -120,18 +128,18 @@ class ResidualBlock(nn.Module):
 
         out = self.conv1(x)
         out = self.bn1(out)
-        out = self.relu(out)
+        out = self.act(out)
 
         out = self.conv2(out)
         out = self.bn2(out)
 
         out += residual
-        out = self.relu(out)
+        out = self.act(out)
         return out
 
 
 class PetResNet_Tunable(nn.Module):
-    def __init__(self, num_classes=37, dropout_rate=0.0, num_blocks=3, base_filters=32):
+    def __init__(self, num_classes=37, dropout_rate=0.0, num_blocks=3, base_filters=32, activation='relu'):
         super(PetResNet_Tunable, self).__init__()
 
         layers = []
@@ -140,7 +148,7 @@ class PetResNet_Tunable(nn.Module):
         for i in range(num_blocks):
             out_channels = base_filters * (2 ** i)
             stride = 2 if i > 0 else 1  # erster Block verkleinert nicht, Rest schon
-            layers.append(ResidualBlock(in_channels, out_channels, stride=stride))
+            layers.append(ResidualBlock(in_channels, out_channels, stride=stride, activation=activation))
             in_channels = out_channels
 
         self.features = nn.Sequential(*layers)
@@ -149,7 +157,7 @@ class PetResNet_Tunable(nn.Module):
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
             nn.Linear(in_channels, 256),
-            nn.ReLU(),
+            _get_activation(activation),
             nn.Dropout(p=dropout_rate),
             nn.Linear(256, num_classes),
         )
@@ -180,7 +188,7 @@ class PetResNet_Tunable(nn.Module):
 # der MBConv-Block aus MobileNetV2/EfficientNet.
 
 class InvertedBottleneckBlock(nn.Module):
-    def __init__(self, in_channels, out_channels, expansion_factor=6, stride=1):
+    def __init__(self, in_channels, out_channels, expansion_factor=6, stride=1, activation='relu6'):
         super(InvertedBottleneckBlock, self).__init__()
         hidden_dim = in_channels * expansion_factor
         self.use_residual = (stride == 1) and (in_channels == out_channels)
@@ -192,7 +200,7 @@ class InvertedBottleneckBlock(nn.Module):
             layers += [
                 nn.Conv2d(in_channels, hidden_dim, kernel_size=1, bias=False),
                 nn.BatchNorm2d(hidden_dim),
-                nn.ReLU6(inplace=True),
+                _get_activation(activation),
             ]
 
         # 2. Depthwise: 3x3 Conv, ein Filter pro Channel (groups=hidden_dim)
@@ -200,7 +208,7 @@ class InvertedBottleneckBlock(nn.Module):
             nn.Conv2d(hidden_dim, hidden_dim, kernel_size=3, stride=stride, padding=1,
                       groups=hidden_dim, bias=False),
             nn.BatchNorm2d(hidden_dim),
-            nn.ReLU6(inplace=True),
+            _get_activation(activation),
 
             # 3. Projektion: 1x1 Conv zurück auf out_channels, KEINE Aktivierung
             #    (linear bottleneck - laut MobileNetV2-Paper würde eine
@@ -220,14 +228,14 @@ class InvertedBottleneckBlock(nn.Module):
 
 class PetInvertedBottleneckCNN(nn.Module):
     def __init__(self, num_classes=37, dropout_rate=0.0, base_filters=32,
-                 num_blocks=4, expansion_factor=6):
+                 num_blocks=4, expansion_factor=6, activation='relu6'):
         super(PetInvertedBottleneckCNN, self).__init__()
 
         # Stem: normale Conv, halbiert die Auflösung einmal (224 -> 112)
         self.stem = nn.Sequential(
             nn.Conv2d(3, base_filters, kernel_size=3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(base_filters),
-            nn.ReLU6(inplace=True),
+            _get_activation(activation),
         )
 
         layers = []
@@ -238,7 +246,7 @@ class PetInvertedBottleneckCNN(nn.Module):
             stride = 2 if i > 0 else 1
             layers.append(
                 InvertedBottleneckBlock(in_channels, out_channels,
-                                         expansion_factor=expansion_factor, stride=stride)
+                                         expansion_factor=expansion_factor, stride=stride, activation=activation)
             )
             in_channels = out_channels
 
@@ -248,7 +256,7 @@ class PetInvertedBottleneckCNN(nn.Module):
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
             nn.Linear(in_channels, 256),
-            nn.ReLU(),
+            _get_activation(activation),
             nn.Dropout(p=dropout_rate),
             nn.Linear(256, num_classes),
         )

@@ -23,7 +23,7 @@ from train_utils import evaluate, init_weights, new_scaler, train_one_epoch
 
 
 def cross_validate_candidate(base_dataset, train_pool_idx, build_model_fn, hparams,
-                              k=5, epochs=30, patience=12, seed=42):
+                              k=5, epochs=2, patience=2, seed=42):
     """
     Führt k-fold CV für EINE Hyperparameter-Konfiguration durch.
 
@@ -118,7 +118,7 @@ def build_model_for_trial(trial, model_type):
         def build():
             return PetResNet_Tunable(
                 num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
-                num_blocks=params["num_blocks"], base_filters=params["base_filters"],
+                num_blocks=params["num_blocks"], base_filters=params["base_filters"], activation=params["activation"],
             ).to(DEVICE)
 
     elif model_type == "InvertedBottleneck":
@@ -126,7 +126,7 @@ def build_model_for_trial(trial, model_type):
             return PetInvertedBottleneckCNN(
                 num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
                 base_filters=params["base_filters"], num_blocks=params["num_blocks"],
-                expansion_factor=params["expansion_factor"],
+                expansion_factor=params["expansion_factor"], activation=params["activation"],
             ).to(DEVICE)
 
     else:  # "CNN"
@@ -134,7 +134,7 @@ def build_model_for_trial(trial, model_type):
             return PetCNN_Tunable(
                 num_classes=NUM_CLASSES, dropout_rate=params["dropout_rate"],
                 pooling_type=params["pooling_type"], num_layers=params["num_layers"],
-                base_filters=params["base_filters"],
+                base_filters=params["base_filters"], activation=params["activation"],
             ).to(DEVICE)
 
     return build

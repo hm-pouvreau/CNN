@@ -50,7 +50,7 @@ def main():
     plot_one_sample_per_class(dataset, class_names)
 
     # 2. Optuna-Suche für alle drei Modelltypen ------------------------------
-    n_trials_per_model = 20  # ein Training dauert ca. 5 min
+    n_trials_per_model = 2  # ein Training dauert ca. 5 min
 
     study_cnn = run_search("CNN", n_trials=n_trials_per_model, n_warmup_steps=10)
     study_resnet = run_search("ResNet", n_trials=n_trials_per_model, n_warmup_steps=15)
@@ -79,7 +79,7 @@ def main():
     train_pool_idx = train_idx + val_idx  # 85% - test_idx bleibt außen vor
 
     studies_by_type = {"CNN": study_cnn, "ResNet": study_resnet, "InvertedBottleneck": study_invbneck}
-    results = run_cv_confirmation(studies_by_type, base_dataset, train_pool_idx, k=5, top_k=3)
+    results = run_cv_confirmation(studies_by_type, base_dataset, train_pool_idx, k=2, top_k=1)
 
     # 4. Finales Training der CV-bestätigten besten Modelle -------------------
     best_per_type = {}

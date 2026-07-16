@@ -27,25 +27,25 @@ from train_utils import evaluate, init_weights, new_scaler, set_seed, train_one_
 from data_utils import get_search_loaders   
 
 # Early Stopping WÄHREND eines Optuna-Trials:
-SEARCH_MAX_EPOCHS = 25   # maximale Epochen pro Trial
-SEARCH_PATIENCE = 10     # Abbruch, wenn val_acc so viele Epochen nicht besser wird
+SEARCH_MAX_EPOCHS = 2   # maximale Epochen pro Trial
+SEARCH_PATIENCE = 10    # Abbruch, wenn val_acc so viele Epochen nicht besser wird
 
 # Empfindlichkeit der Overfitting-Strafe bei der Trial-Bewertung:
 #   score = best_val_acc - OVERFIT_PENALTY * max(0, train_acc - val_acc)
 #   0.0 -> reines val_acc-Ranking | 0.5 -> moderat | 0.8 -> streng (aktuell)
-OVERFIT_PENALTY = 0.8
+OVERFIT_PENALTY = 0.85
 
 
-def _build_model_and_hparams(trial, model_type, lr, batch_size, dropout_rate, base_filters):
+def _build_model_and_hparams(trial, model_type, lr, batch_size, dropout_rate, base_filters, activation):
     """Baut Modell + hparams-Dict passend zum model_type des Trials."""
     if model_type == "ResNet":
         num_blocks = trial.suggest_int('num_blocks', 2, 5)
         model = PetResNet_Tunable(
             num_classes=NUM_CLASSES, dropout_rate=dropout_rate,
-            num_blocks=num_blocks, base_filters=base_filters,
+            num_blocks=num_blocks, base_filters=base_filters, activation=activation,
         ).to(DEVICE)
         hparams = {"lr": lr, "batch_size": batch_size, "dropout_rate": dropout_rate,
-                   "num_blocks": num_blocks, "base_filters": base_filters, "model_type": model_type}
+                   "num_blocks": num_blocks, "base_filters": base_filters, "activation": activation, "model_type": model_type}
 
     elif model_type == "InvertedBottleneck":
         num_blocks = trial.suggest_int('num_blocks', 2, 5)
@@ -53,22 +53,22 @@ def _build_model_and_hparams(trial, model_type, lr, batch_size, dropout_rate, ba
         model = PetInvertedBottleneckCNN(
             num_classes=NUM_CLASSES, dropout_rate=dropout_rate,
             base_filters=base_filters, num_blocks=num_blocks,
-            expansion_factor=expansion_factor,
+            expansion_factor=expansion_factor, activation=activation,
         ).to(DEVICE)
         hparams = {"lr": lr, "batch_size": batch_size, "dropout_rate": dropout_rate,
                    "num_blocks": num_blocks, "base_filters": base_filters,
-                   "expansion_factor": expansion_factor, "model_type": model_type}
+                   "expansion_factor": expansion_factor, "activation": activation, "model_type": model_type}
 
     else:  # "CNN"
         pooling_type = trial.suggest_categorical('pooling_type', ['max', 'avg'])
         num_layers = trial.suggest_int('num_layers', 2, 5)
         model = PetCNN_Tunable(
             num_classes=NUM_CLASSES, dropout_rate=dropout_rate,
-            pooling_type=pooling_type, num_layers=num_layers, base_filters=base_filters,
+            pooling_type=pooling_type, num_layers=num_layers, base_filters=base_filters, activation=activation,
         ).to(DEVICE)
         hparams = {"lr": lr, "batch_size": batch_size, "dropout_rate": dropout_rate,
                    "pooling_type": pooling_type, "num_layers": num_layers,
-                   "base_filters": base_filters, "model_type": model_type}
+                   "base_filters": base_filters, "activation": activation, "model_type": model_type}
 
     return model, hparams
 
@@ -77,11 +77,20 @@ def objective(trial):
     set_seed(42)
     lr = trial.suggest_float('lr', 1e-5, 1e-3)
     batch_size = trial.suggest_categorical('batch_size', [32, 64, 128])
-    dropout_rate = trial.suggest_float('dropout_rate', 0.5, 0.7)
+    dropout_rate = trial.suggest_float('dropout_rate', 0.3, 0.7)
     base_filters = trial.suggest_categorical('base_filters', [32, 64, 128])
 
     model_type = trial.study.user_attrs.get("model_type", "CNN")
-    model, hparams_dict = _build_model_and_hparams(trial, model_type, lr, batch_size, dropout_rate, base_filters)
+    # InvertedBottleneck bekommt relu6 (Original-Design) zur Auswahl,
+    # die anderen das normale relu
+    if model_type == "InvertedBottleneck":
+        activation = trial.suggest_categorical('activation', ['relu6', 'gelu'])
+    else:
+        activation = trial.suggest_categorical('activation', ['relu', 'gelu'])
+
+    model, hparams_dict = _build_model_and_hparams(
+        trial, model_type, lr, batch_size, dropout_rate, base_filters, activation)
+
     model.apply(init_weights)
 
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

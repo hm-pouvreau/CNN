@@ -31,6 +31,7 @@ from torch.utils.data import ConcatDataset, DataLoader, Subset
 # ---------------------------------------------------------------------------
 
 # Augmentiert: Flip, Rotation, Farbänderung -> nur fürs Training gedacht
+# Wie funktioniert das Transformen, ist da selber ein wechsel drin oder wird immer um 15° gedreht
 train_transform = transforms.Compose(
     [
         transforms.Resize((224, 224)),
