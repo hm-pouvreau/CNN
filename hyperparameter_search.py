@@ -22,9 +22,18 @@ import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
 from config import DEVICE, NUM_CLASSES, RUN_TAG
-from data_utils import get_dataloaders_final
 from models import PetCNN_Tunable, PetInvertedBottleneckCNN, PetResNet_Tunable
 from train_utils import evaluate, init_weights, new_scaler, set_seed, train_one_epoch
+from data_utils import get_search_loaders   
+
+# Early Stopping WÄHREND eines Optuna-Trials:
+SEARCH_MAX_EPOCHS = 25   # maximale Epochen pro Trial
+SEARCH_PATIENCE = 10     # Abbruch, wenn val_acc so viele Epochen nicht besser wird
+
+# Empfindlichkeit der Overfitting-Strafe bei der Trial-Bewertung:
+#   score = best_val_acc - OVERFIT_PENALTY * max(0, train_acc - val_acc)
+#   0.0 -> reines val_acc-Ranking | 0.5 -> moderat | 0.8 -> streng (aktuell)
+OVERFIT_PENALTY = 0.8
 
 
 def _build_model_and_hparams(trial, model_type, lr, batch_size, dropout_rate, base_filters):
@@ -78,7 +87,7 @@ def objective(trial):
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     writer = SummaryWriter(log_dir=f"runs/{model_type}_{RUN_TAG}/{timestamp}_trial_{trial.number}")
 
-    train_loader, val_loader, _ = get_dataloaders_final(batch_size=batch_size, num_workers=0)
+    train_loader, val_loader, _ = get_search_loaders(batch_size=batch_size, num_workers=0)
 
     total_params = sum(p.numel() for p in model.parameters())
     print(f"\n[{model_type}] Trial {trial.number} | Total parameters: {total_params:,}")
@@ -89,10 +98,9 @@ def objective(trial):
 
     best_val_acc = 0.0
     best_train_acc = 0.0
-    patience = 10
     epochs_no_improve = 0
 
-    for epoch in range(25):
+    for epoch in range(SEARCH_MAX_EPOCHS):
         loss, acc = train_one_epoch(model, train_loader, optimizer, criterion, scaler)
         val_loss, val_acc = evaluate(model, val_loader, criterion)
         print(f"Epoch {epoch}: train_loss={loss:.4f} train_acc={acc:.4f} val_acc={val_acc:.4f}")
@@ -113,13 +121,13 @@ def objective(trial):
             epochs_no_improve = 0
         else:
             epochs_no_improve += 1
-            if epochs_no_improve >= patience:
+            if epochs_no_improve >= SEARCH_PATIENCE:
                 print(f"Early stopping at epoch {epoch}")
                 break
 
     # Bestes Modell nicht nur nach val_acc wählen, sondern Overfitting bestrafen
     gap = best_train_acc - best_val_acc
-    score = best_val_acc - 0.8 * max(0, gap)
+    score = best_val_acc - OVERFIT_PENALTY * max(0, gap)
     trial.set_user_attr("gap", gap)
 
     writer.add_hparams(hparams_dict, {"best_val_acc": best_val_acc, "gap": gap, "score": score})

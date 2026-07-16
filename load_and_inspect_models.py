@@ -24,9 +24,9 @@ def main():
     with open("best_hyperparameters.json") as f:
         best_params = json.load(f)
 
-    train_aug_loader, val_loader, _ = get_dataloaders_final(batch_size=32, AUG_FLAG=True)
-    train_noaug_loader, _, _ = get_dataloaders_final(batch_size=32, AUG_FLAG=False)
-    val_loader_aug = get_val_loader_aug(batch_size=32, seed=42, train_ratio=0.85)
+    train_aug_loader, _, test_loader, _ = get_final_loaders(batch_size=32, AUG_FLAG=True)
+    train_noaug_loader, _, _, _ = get_final_loaders(batch_size=32, AUG_FLAG=False)
+    test_loader_aug = get_test_loader_aug(batch_size=32, seed=42)
 
     model_cnn = load_model("model_cnn_best.pt", "CNN", best_params["CNN"])
     model_resnet = load_model("model_resnet_best.pt", "ResNet", best_params["ResNet"])
@@ -44,8 +44,8 @@ def main():
     for name, model, train_loader_for_model in models_info:
         n_params = sum(p.numel() for p in model.parameters())
         _, train_acc = evaluate(model, train_loader_for_model, criterion)
-        _, val_acc = evaluate(model, val_loader, criterion)
-        _, val_acc_aug = evaluate(model, val_loader_aug, criterion)
+        _, val_acc = evaluate(model, test_loader, criterion)
+        _, val_acc_aug = evaluate(model, test_loader_aug, criterion)
         print(f"{name}")
         print(f"  Parameter        : {n_params:,}")
         print(f"  Train Acc        : {train_acc:.4f}")

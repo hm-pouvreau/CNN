@@ -183,6 +183,94 @@ def get_val_loader_aug(batch_size=32, num_workers=0, seed=42, train_ratio=0.85):
     print(f"[Val Aug] Val (augmentiert) : {len(val_set_aug)}")
     return val_loader_aug
 
+def get_search_loaders(batch_size=32, num_workers=0, seed=42):
+    """
+    Loader für die Hyperparameter-Suche: Train (70%, MIT Augmentation)
+    und Val (15%). Das Test-Set (15%) wird hier bewusst NICHT zurückgegeben.
+    """
+    base_dataset = load_full_dataset(val_test_transform, download=True)
+    class_names = base_dataset.classes
+
+    train_idx, val_idx, _ = _make_split(base_dataset, seed=seed)
+
+    train_aug_dataset = load_full_dataset(train_transform, download=False)
+
+    train_loader = DataLoader(
+        Subset(train_aug_dataset, train_idx), batch_size=batch_size,
+        shuffle=True, num_workers=num_workers, pin_memory=True,
+    )
+    val_loader = DataLoader(
+        Subset(base_dataset, val_idx), batch_size=batch_size,
+        shuffle=False, num_workers=num_workers, pin_memory=True,
+    )
+
+    print(f"[Search Split] Train : {len(train_idx)} (70%)")
+    print(f"[Search Split] Val   : {len(val_idx)} (15%)")
+
+    return train_loader, val_loader, class_names
+
+
+def get_final_loaders(batch_size=32, num_workers=0, seed=42, AUG_FLAG=True,
+                       monitor_val_ratio=0.1):
+    """
+    - Train  = ursprüngliches Train(70%) + Val(15%) = 85% Pool
+    - Test   = die 15%, die weder Suche noch CV noch Training je gesehen haben
+
+    Early Stopping braucht ein Validierungs-Signal - dafür wird ein kleiner
+    Monitor-Split (default 10% des Pools) aus dem 85%-Pool abgezweigt.
+    Mit monitor_val_ratio=0: kompletter Pool als Train (dann feste Epochenzahl).
+    """
+    base_dataset = load_full_dataset(val_test_transform, download=True)
+    class_names = base_dataset.classes
+
+    train_idx, val_idx, test_idx = _make_split(base_dataset, seed=seed)
+    pool_idx = train_idx + val_idx  # 85% - Test bleibt außen vor
+
+    if monitor_val_ratio and monitor_val_ratio > 0:
+        pool_labels = [base_dataset[i][1] for i in pool_idx]
+        final_train_idx, monitor_idx = train_test_split(
+            pool_idx, test_size=monitor_val_ratio,
+            stratify=pool_labels, random_state=seed,
+        )
+    else:
+        final_train_idx, monitor_idx = pool_idx, None
+
+    train_dataset = load_full_dataset(train_transform if AUG_FLAG else val_test_transform, download=False)
+
+    train_loader = DataLoader(
+        Subset(train_dataset, final_train_idx), batch_size=batch_size,
+        shuffle=True, num_workers=num_workers, pin_memory=True,
+    )
+    monitor_loader = None
+    if monitor_idx is not None:
+        monitor_loader = DataLoader(
+            Subset(base_dataset, monitor_idx), batch_size=batch_size,
+            shuffle=False, num_workers=num_workers, pin_memory=True,
+        )
+    test_loader = DataLoader(
+        Subset(base_dataset, test_idx), batch_size=batch_size,
+        shuffle=False, num_workers=num_workers, pin_memory=True,
+    )
+
+    print(f"[Final Split] Train   : {len(final_train_idx)}")
+    if monitor_idx is not None:
+        print(f"[Final Split] Monitor : {len(monitor_idx)} (fürs Early Stopping)")
+    print(f"[Final Split] Test    : {len(test_idx)} (nie gesehen, nur finale Auswertung)")
+
+    return train_loader, monitor_loader, test_loader, class_names
+
+# loads only the Test Data unaugmented 
+def get_test_loader_aug(batch_size=32, num_workers=0, seed=42):
+    """Test-Set MIT Augmentation - nur zur Auswertung, kein Leak."""
+    base_dataset = load_full_dataset(val_test_transform, download=True)
+    _, _, test_idx = _make_split(base_dataset, seed=seed)
+
+    aug_dataset = load_full_dataset(train_transform, download=False)
+
+    test_set_aug = Subset(aug_dataset, test_idx)
+    return DataLoader(test_set_aug, batch_size=batch_size, shuffle=False,
+                      num_workers=num_workers, pin_memory=True)
+
 
 # ---------------------------------------------------------------------------
 # 5. Hilfsfunktionen

@@ -14,9 +14,12 @@ import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
 
 from config import DEVICE, NUM_CLASSES
-from data_utils import get_dataloaders_final
 from models import PetCNN_Tunable, PetInvertedBottleneckCNN, PetResNet_Tunable
 from train_utils import count_parameters, evaluate, init_weights, new_scaler, train_one_epoch
+from data_utils import get_final_loaders   # statt get_dataloaders_final
+
+FINAL_MAX_EPOCHS = 400   # maximale Epochen
+FINAL_PATIENCE = 40    # Early Stopping
 
 
 def _build_model(model_type, params):
@@ -39,17 +42,18 @@ def _build_model(model_type, params):
 
 
 def train_with_best_params(best_params, model_type, run_tag, train_loader=None,
-                            val_loader=None, test_loader=None,
-                            max_epochs=400, patience=200,
+                            monitor_loader=None, test_loader=None,
+                            max_epochs=FINAL_MAX_EPOCHS, patience=FINAL_PATIENCE,
+                            AUG_FLAG=True, monitor_val_ratio=0.1,
                             checkpoint_path="best_model_final.pt"):
     print(f"Using device: {DEVICE}")
     print(f"Trainiere mit best_params: {best_params}")
 
-    if train_loader is None or val_loader is None:
-        # 85/15 statt 70/15/15 - mehr Trainingsdaten fürs finale Modell
-        train_loader, val_loader, _ = get_dataloaders_final(batch_size=best_params["batch_size"], num_workers=0)
-    if test_loader is None:
-        test_loader = val_loader
+    if train_loader is None or monitor_loader is None or test_loader is None:
+        train_loader, monitor_loader, test_loader, _ = get_final_loaders(
+            batch_size=best_params["batch_size"], num_workers=0,
+            AUG_FLAG=AUG_FLAG, monitor_val_ratio=monitor_val_ratio,
+        )
 
     model = _build_model(model_type, best_params)
     model.apply(init_weights)
@@ -63,46 +67,52 @@ def train_with_best_params(best_params, model_type, run_tag, train_loader=None,
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     writer = SummaryWriter(log_dir=f"runs/final/{timestamp}_{run_tag}")
 
-    best_val_acc = 0.0
-    best_val_loss = float("inf")
+    best_monitor_acc = 0.0
+    best_monitor_loss = float("inf")
     epochs_no_improve = 0
 
     for epoch in range(max_epochs):
         train_loss, train_acc = train_one_epoch(model, train_loader, optimizer, criterion, scaler)
-        val_loss, val_acc = evaluate(model, val_loader, criterion)
         scheduler.step()
 
-        print(f"Epoch {epoch}: train_loss={train_loss:.4f} train_acc={train_acc:.4f} "
-              f"| val_loss={val_loss:.4f} val_acc={val_acc:.4f}")
+        if monitor_loader is not None:
+            monitor_loss, monitor_acc = evaluate(model, monitor_loader, criterion)
+            print(f"Epoch {epoch}: train_loss={train_loss:.4f} train_acc={train_acc:.4f} "
+                  f"| monitor_loss={monitor_loss:.4f} monitor_acc={monitor_acc:.4f}")
+
+            writer.add_scalar("Loss/monitor", monitor_loss, epoch)
+            writer.add_scalar("Accuracy/monitor", monitor_acc, epoch)
+
+            if monitor_acc > best_monitor_acc:
+                best_monitor_acc = monitor_acc
+                best_monitor_loss = monitor_loss
+                epochs_no_improve = 0
+                torch.save(model.state_dict(), checkpoint_path)
+            else:
+                epochs_no_improve += 1
+                if epochs_no_improve >= patience:
+                    print(f"\nEarly stopping at epoch {epoch}")
+                    break
+        else:
+            # Kein Monitor-Split (monitor_val_ratio=0): feste Epochenzahl
+            print(f"Epoch {epoch}: train_loss={train_loss:.4f} train_acc={train_acc:.4f}")
+            torch.save(model.state_dict(), checkpoint_path)
 
         writer.add_scalar("Loss/train", train_loss, epoch)
-        writer.add_scalar("Loss/val", val_loss, epoch)
         writer.add_scalar("Accuracy/train", train_acc, epoch)
-        writer.add_scalar("Accuracy/val", val_acc, epoch)
         writer.add_scalar("LR", scheduler.get_last_lr()[0], epoch)
 
-        if val_acc > best_val_acc:
-            best_val_acc = val_acc
-            best_val_loss = val_loss
-            epochs_no_improve = 0
-            torch.save(model.state_dict(), checkpoint_path)
-        else:
-            epochs_no_improve += 1
-            if epochs_no_improve >= patience:
-                print(f"\nEarly stopping at epoch {epoch} (keine Val-Acc-Verbesserung seit {patience} Epochen)")
-                break
-
-    writer.add_hparams({k: v for k, v in best_params.items()}, {"best_val_loss": best_val_loss})
+    writer.add_hparams({k: v for k, v in best_params.items()}, {"best_monitor_loss": best_monitor_loss})
     writer.close()
 
+    # Bester Checkpoint laden - und erst JETZT das nie gesehene Test-Set anfassen
     model.load_state_dict(torch.load(checkpoint_path))
     test_loss, test_acc = evaluate(model, test_loader, criterion)
-    print(f"\nBester Val-Loss   : {best_val_loss:.4f}")
-    print(f"Test Loss          : {test_loss:.4f}")
-    print(f"Test Accuracy      : {test_acc:.4f}")
-    print(f"Modell gespeichert : {checkpoint_path}")
+    print(f"\nBester Monitor-Loss : {best_monitor_loss:.4f}")
+    print(f"Test Loss  (unseen) : {test_loss:.4f}")
+    print(f"Test Acc   (unseen) : {test_acc:.4f}")
 
-    return model, best_val_loss
+    return model, test_acc     # gibt jetzt test_acc statt val_loss zurück!
 
 
 def get_trial_by_number(study, number):

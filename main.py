@@ -74,9 +74,9 @@ def main():
     plot_optimization_history_and_importance(study_invbneck, title_suffix=" (InvertedBottleneck)", out_path="invbneck_history_importance.png")
 
     # 3. CV-Bestätigung der Top-3-Kandidaten je Modelltyp --------------------
-    base_dataset = datasets.OxfordIIITPet(root="./data", split="trainval", transform=val_test_transform, download=True)
+    base_dataset = load_full_dataset(val_test_transform, download=True)
     train_idx, val_idx, test_idx = _make_split(base_dataset, seed=42)
-    train_pool_idx = train_idx + val_idx  # test_idx bleibt außen vor
+    train_pool_idx = train_idx + val_idx  # 85% - test_idx bleibt außen vor
 
     studies_by_type = {"CNN": study_cnn, "ResNet": study_resnet, "InvertedBottleneck": study_invbneck}
     results = run_cv_confirmation(studies_by_type, base_dataset, train_pool_idx, k=5, top_k=3)
@@ -105,19 +105,22 @@ def main():
     )
     model_cnn_noaug, _ = train_with_best_params(
         best_per_type["CNN"].params, "CNN", "cnn_ohne_aug",
-        train_loader=train_loader_noaug, val_loader=val_loader,
-        checkpoint_path="model_cnn_noaug.pt",
+        AUG_FLAG=False, checkpoint_path="model_cnn_noaug.pt",
     )
+
+    # Robustheits-Check auf dem Test-Set (clean vs. augmentiert)
+    _, _, test_loader, _ = get_final_loaders(batch_size=32, num_workers=0)
+    test_loader_aug = get_test_loader_aug(batch_size=32, seed=42)
 
     criterion = nn.CrossEntropyLoss()
     for name, model in [("model_cnn (mit Aug. trainiert)", model_cnn),
                          ("model_cnn_noaug (ohne Aug. trainiert)", model_cnn_noaug)]:
-        _, acc_clean = evaluate(model, val_loader, criterion)
-        _, acc_aug = evaluate(model, val_loader_aug, criterion)
-        print(f"{name}: clean={acc_clean:.4f}  augmented={acc_aug:.4f}  drop={acc_clean-acc_aug:.4f}")
+        _, acc_clean = evaluate(model, test_loader, criterion)
+        _, acc_aug = evaluate(model, test_loader_aug, criterion)
+        print(f"{name}: clean={acc_clean:.4f}  augmented={acc_aug:.4f}")
 
-    # 6. Metriken + Confusion Matrix fürs beste CNN -----------------------------
-    all_preds, all_labels = compute_predictions(model_cnn, val_loader)
+    # Metriken + Confusion Matrix auf dem TEST-Set
+    all_preds, all_labels = compute_predictions(model_cnn, test_loader)
     print_classification_metrics(all_preds, all_labels, class_names)
     cm = get_confusion_matrix(all_labels, all_preds)
     plot_confusion_matrix(cm, class_names)
