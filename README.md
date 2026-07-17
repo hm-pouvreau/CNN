@@ -83,10 +83,10 @@ study_invbneck = run_search("InvertedBottleneck", n_trials=20, n_warmup_steps=15
 ```
 
 ```python
-nohup python -u main.py > training.log 2>&1 &
+nohup python -u main.py > logs/training.log 2>&1 &
 ps aux | grep main.py
 
-tail -f training.log        # live mitlesen, beenden mit Strg+C
+tail -f logs/training.log        # live mitlesen, beenden mit Strg+C
                             # (Strg+C beendet nur tail, NICHT dein Training!)
 
 tail -n 50 training.log     # nur die letzten 50 Zeilen
@@ -96,3 +96,20 @@ grep -i "error\|traceback" training.log  # nach Fehlern suchen
 ps aux | grep main.py       # läuft es noch?
 kill 12345                  # sauber beenden (PID einsetzen)
 ```
+
+## Todos
+### Performance-Optimierung
+- [ ] **Data Loading beschleunigen:** `num_workers` im `DataLoader` hochschrauben (und `persistent_workers=True` sowie `pin_memory=True` aktivieren)
+- [ ] **Hardware voll auslasten:** `batch_size` hochschrauben (über Optuna größere Werte wie 128 oder 256 testen, solange der VRAM reicht)
+- [ ] **Modell kompilieren:** `torch.compile` zum Laufen bringen oder die Alternativen (Channels Last) final einbauen
+
+### Accuracy-Verbesserung
+- [ ] **Regularisierung verstärken:** `dropout_rate` erhöhen (höhere Werte im Optuna-Suchraum ausprobieren, um Overfitting zu reduzieren)
+- [ ] **Datensatz erweitern:** Mehr Daten-Augmentierung hinzufügen (z. B. stärkere Random-Transforms bei den Bildern)
+
+### Vergleiche & Experimente
+- [ ] **Baseline-Vergleich:** Aktuelles Modell mit einem CNN vergleichen, das komplett *ohne* Augmentierung trainiert wurde
+- [ ] **Augmentierungs-Matrix erstellen:** Systematischen Dreier-Vergleich durchführen und evaluieren:
+  - [ ] CNN ohne Augmentierung
+  - [ ] CNN mit mittlerer Augmentierung
+  - [ ] CNN mit starker/viel Augmentierung

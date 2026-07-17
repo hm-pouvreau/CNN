@@ -18,7 +18,6 @@ Beispiel:
     train_aug_loader, train_noaug_loader, val_loader, test_loader, class_names = get_dataloaders()
     print_class_distribution(val_loader, class_names, title="Val")
 """
-
 from collections import Counter
 
 import torchvision.datasets as datasets
@@ -284,3 +283,36 @@ def print_class_distribution(loader, class_names, title="Set"):
     print(f"Label counts in {title}:")
     for label, count in sorted(counts.items()):
         print(f"  {class_names[label]}: {count}")
+
+
+
+# ---------------------------------------------------------------------------
+# 6. Main
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Debug / Smoke-Test:  python data_utils.py
+# ---------------------------------------------------------------------------
+if __name__ == "__main__":
+    import time
+
+    for NW in [0, 2, 4, 8]:
+        print(f"\n=== Teste num_workers={NW} ===")
+        try:
+            train_loader, val_loader, class_names = get_search_loaders(
+                batch_size=64, num_workers=NW)
+
+            # Ein paar Batches ziehen und Zeit messen
+            t0 = time.time()
+            n_batches = 5
+            for i, (images, labels) in enumerate(train_loader):
+                if i == 0:
+                    print(f"  Batch-Shape : {tuple(images.shape)}  Labels: {tuple(labels.shape)}")
+                    print(f"  dtype/range : {images.dtype}, min={images.min():.2f}, max={images.max():.2f}")
+                if i + 1 >= n_batches:
+                    break
+            dt = time.time() - t0
+            print(f"  {n_batches} Batches in {dt:.2f}s  ->  {n_batches/dt:.1f} Batches/s   [OK]")
+
+        except Exception as e:
+            print(f"  [FEHLER] {type(e).__name__}: {e}")
+            print(f"  -> num_workers={NW} funktioniert in dieser Umgebung nicht")

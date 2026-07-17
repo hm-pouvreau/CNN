@@ -20,7 +20,7 @@ import pandas as pd
 import seaborn as sns
 
 
-def plot_class_distribution(dataset, class_names, out_path="class_distribution.png"):
+def plot_class_distribution(dataset, class_names, out_path="plots/class_distribution.png"):
     labels = [dataset[i][1] for i in range(len(dataset))]
     class_counts = Counter(labels)
 
@@ -38,7 +38,7 @@ def plot_class_distribution(dataset, class_names, out_path="class_distribution.p
     print(f"Max per class      : {max(class_counts.values())}")
 
 
-def plot_one_sample_per_class(dataset, class_names, out_path="samples_per_class.png"):
+def plot_one_sample_per_class(dataset, class_names, out_path="plots/samples_per_class.png"):
     fig, axes = plt.subplots(5, 8, figsize=(16, 10))
     shown = {}
     for img, label in dataset:
@@ -60,7 +60,7 @@ def plot_one_sample_per_class(dataset, class_names, out_path="samples_per_class.
     plt.close()
 
 
-def plot_model_comparison_boxplot(studies_by_type, out_path="model_comparison_boxplot.png"):
+def plot_model_comparison_boxplot(studies_by_type, out_path="plots/model_comparison_boxplot.png"):
     """studies_by_type: dict {label: optuna.Study}, z.B. {'Klassisches CNN': study_cnn, ...}"""
     frames = []
     for label, study in studies_by_type.items():
@@ -77,7 +77,7 @@ def plot_model_comparison_boxplot(studies_by_type, out_path="model_comparison_bo
     plt.close()
 
 
-def plot_optimization_history_and_importance(study, title_suffix="", out_path="optuna_history_importance.png"):
+def plot_optimization_history_and_importance(study, title_suffix="", out_path="plots/optuna_history_importance.png"):
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
     df = study.trials_dataframe().sort_values("number")
 
@@ -114,7 +114,7 @@ def plot_param_boxplots(df, columns, out_path="param_boxplots.png"):
     plt.close()
 
 
-def plot_confusion_matrix(cm, class_names, out_path="confusion_matrix.png"):
+def plot_confusion_matrix(cm, class_names, out_path="plots/confusion_matrix.png"):
     plt.figure(figsize=(16, 14))
     plt.imshow(cm, cmap='Blues')
     plt.colorbar()

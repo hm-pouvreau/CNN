@@ -4,9 +4,7 @@ config.py
 Zentrale Konfiguration: Device, Run-Tags und globale Konstanten.
 Einfach importieren statt in jeder Datei DEVICE etc. neu zu definieren.
 """
-
 import torch
-
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # Run-Tag fürs Logging (TensorBoard-Ordnernamen etc.)

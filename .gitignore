@@ -1,5 +1,29 @@
-# data und runs
+# ===== Daten & Modelle (groß, gehören nicht ins Repo) =====
 data/
+*.pt
+*.pth
+
+# ===== Trainings-Outputs =====
 runs/
-samples_per_class.png
-training-log
+logs/
+plots/
+*.log
+*.png
+
+# ===== Python-Caches =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# ===== Temp / shm-Workaround =====
+.tmp/
+
+# ===== venv (falls im Projektordner) =====
+.venv/
+venv/
+
+# ===== Editor / OS =====
+.vscode/
+.idea/
+.DS_Store

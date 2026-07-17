@@ -23,7 +23,7 @@ from train_utils import evaluate, init_weights, new_scaler, train_one_epoch
 
 
 def cross_validate_candidate(base_dataset, train_pool_idx, build_model_fn, hparams,
-                              k=5, epochs=2, patience=2, seed=42):
+                              k=5, epochs=30, patience=15, seed=42):
     """
     Führt k-fold CV für EINE Hyperparameter-Konfiguration durch.
 

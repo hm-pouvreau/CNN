@@ -18,8 +18,8 @@ from models import PetCNN_Tunable, PetInvertedBottleneckCNN, PetResNet_Tunable
 from train_utils import count_parameters, evaluate, init_weights, new_scaler, train_one_epoch
 from data_utils import get_final_loaders   # statt get_dataloaders_final
 
-FINAL_MAX_EPOCHS = 4   # maximale Epochen
-FINAL_PATIENCE = 40    # Early Stopping
+FINAL_MAX_EPOCHS = 400   # maximale Epochen
+FINAL_PATIENCE = 50    # Early Stopping
 
 
 def _build_model(model_type, params):

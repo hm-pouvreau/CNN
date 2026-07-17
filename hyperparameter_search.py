@@ -27,7 +27,7 @@ from train_utils import evaluate, init_weights, new_scaler, set_seed, train_one_
 from data_utils import get_search_loaders   
 
 # Early Stopping WÄHREND eines Optuna-Trials:
-SEARCH_MAX_EPOCHS = 2   # maximale Epochen pro Trial
+SEARCH_MAX_EPOCHS = 30   # maximale Epochen pro Trial
 SEARCH_PATIENCE = 10    # Abbruch, wenn val_acc so viele Epochen nicht besser wird
 
 # Empfindlichkeit der Overfitting-Strafe bei der Trial-Bewertung:
