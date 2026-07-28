@@ -1,0 +1,28 @@
+{
+    "CNN": {
+        "lr": 0.0002990769995586604,
+        "batch_size": 32,
+        "dropout_rate": 0.5520014686583474,
+        "base_filters": 32,
+        "activation": "gelu",
+        "pooling_type": "max",
+        "num_layers": 5
+    },
+    "ResNet": {
+        "lr": 0.0005119042227508719,
+        "batch_size": 32,
+        "dropout_rate": 0.4114707389336869,
+        "base_filters": 32,
+        "activation": "gelu",
+        "num_blocks": 5
+    },
+    "InvertedBottleneck": {
+        "lr": 0.00037697630061891095,
+        "batch_size": 64,
+        "dropout_rate": 0.4358034002876165,
+        "base_filters": 128,
+        "activation": "gelu",
+        "num_blocks": 4,
+        "expansion_factor": 6
+    }
+}

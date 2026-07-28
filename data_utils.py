@@ -295,7 +295,7 @@ def print_class_distribution(loader, class_names, title="Set"):
 if __name__ == "__main__":
     import time
 
-    for NW in [0, 2, 4, 8]:
+    for NW in [0, 2, 4, 8, 10, 12, 14, 16]:
         print(f"\n=== Teste num_workers={NW} ===")
         try:
             train_loader, val_loader, class_names = get_search_loaders(

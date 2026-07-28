@@ -113,3 +113,6 @@ kill 12345                  # sauber beenden (PID einsetzen)
   - [ ] CNN ohne Augmentierung
   - [ ] CNN mit mittlerer Augmentierung
   - [ ] CNN mit starker/viel Augmentierung
+
+### 
+- [ ] learningsrate Range Test pytorch (fällt dann aus Hyperparameter Tuning raus ) 

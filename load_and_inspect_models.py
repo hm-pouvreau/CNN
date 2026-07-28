@@ -15,7 +15,7 @@ import json
 
 import torch.nn as nn
 
-from data_utils import get_dataloaders_final, get_val_loader_aug
+from data_utils import get_dataloaders_final, get_val_loader_aug, get_final_loaders
 from final_training import load_model
 from train_utils import evaluate
 
